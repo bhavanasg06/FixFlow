@@ -1,0 +1,1137 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Tenant - FixFlow</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+    <header class="navbar">
+
+        <a href="/" class="brand">FixFlow</a>
+
+        <nav>
+
+            <a href="/">Home</a>
+            <a href="/tenant" class="active">Tenant</a>
+            <a href="/landlord">Landlord</a>
+
+        </nav>
+
+    </header>
+
+
+    <main class="page-container">
+
+        <h1>Tenant portal</h1>
+
+        <p class="description">
+            Report maintenance issues and track repairs using your voice.
+        </p>
+
+
+        <!-- Voice input -->
+
+        <section class="voice-section">
+
+            <button id="micButton"
+                    class="mic-button"
+                    aria-label="Start speaking">
+
+                <svg width="32"
+                     height="32"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round">
+
+                    <rect x="9" y="2"
+                          width="6" height="13" rx="3"/>
+
+                    <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+                    <path d="M12 19v3"/>
+                    <path d="M8 22h8"/>
+
+                </svg>
+
+            </button>
+
+
+            <p id="voiceStatus" class="voice-status">
+
+                Click the microphone to speak.
+
+            </p>
+
+
+            <p id="assistantMessage"
+               class="assistant-message"
+               aria-live="polite">
+
+                Tell me your name, flat number and maintenance problem
+                in one sentence.
+
+            </p>
+
+
+            <div id="transcript"
+                 class="transcript"
+                 aria-live="polite">
+
+            </div>
+
+
+            <!-- Optional text input -->
+
+            <details class="text-fallback">
+
+                <summary>Use text instead</summary>
+
+                <form id="commandForm">
+
+                    <textarea id="commandInput"
+                              rows="2"
+                              placeholder="Speak or enter your command...">
+                    </textarea>
+
+                    <button type="submit" class="button">
+
+                        Send
+
+                    </button>
+
+                </form>
+
+            </details>
+
+        </section>
+
+
+        <!-- Complaint preview -->
+
+        <section id="previewSection"
+                 class="result-section"
+                 hidden>
+
+            <h2>Detected complaints</h2>
+
+            <div class="tenant-details">
+
+                <p>
+                    Name:
+                    <strong id="previewName"></strong>
+                </p>
+
+                <p>
+                    Flat:
+                    <strong id="previewFlat"></strong>
+                </p>
+
+            </div>
+
+            <div id="previewList"></div>
+
+            <p class="description">
+
+                Say "Confirm" to submit or "Cancel" to discard.
+
+            </p>
+
+            <div class="button-row">
+
+                <button id="confirmButton"
+                        class="button">
+
+                    Confirm
+
+                </button>
+
+                <button id="cancelButton"
+                        class="secondary-button">
+
+                    Cancel
+
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- Complaint history -->
+
+        <section id="historySection"
+                 class="result-section"
+                 hidden>
+
+            <h2 id="historyTitle">Your complaints</h2>
+
+            <div id="historyList"></div>
+
+        </section>
+
+
+        <!-- Example voice commands -->
+
+        <section class="example-section">
+
+            <h3>What you can say</h3>
+
+            <p>
+                "I'm Priya from flat 101.
+                My kitchen tap is leaking."
+            </p>
+
+            <p>
+                "I'm Rahul from flat 203.
+                My bedroom fan is not working
+                and my bathroom pipe is leaking."
+            </p>
+
+            <p>"Confirm."</p>
+
+            <p>"Cancel."</p>
+
+            <p>"Track complaints for flat 101."</p>
+
+            <p>"What is the status of my kitchen tap repair?"</p>
+
+        </section>
+
+
+        <p class="safety-note">
+
+            For emergencies such as fire, gas leaks or electrical
+            hazards, contact emergency services and building
+            management immediately.
+
+        </p>
+
+    </main>
+
+
+    <footer>
+
+        FixFlow | Built for Bharat
+
+    </footer>
+
+
+    <script src="{{ url_for('static', filename='voice.js') }}">
+    </script>
+
+
+    <script>
+
+        let tenantName = "";
+        let flatNumber = "";
+        let complaintText = "";
+
+        let stage = "idle";
+        let busy = false;
+
+        let savedComplaints = [];
+
+        const assistantMessage =
+            document.getElementById("assistantMessage");
+
+
+        // Display and speak assistant responses
+
+        function respond(message, listenAgain = false) {
+
+            assistantMessage.textContent = message;
+
+            if (window.fixVoice) {
+
+                window.fixVoice.speak(message, listenAgain);
+            }
+        }
+
+
+        // Communicate with the Python backend
+
+        async function api(url, method = "GET", data = null) {
+
+            const options = {
+
+                method: method,
+
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            };
+
+            if (data !== null) {
+
+                options.body = JSON.stringify(data);
+            }
+
+            const response = await fetch(url, options);
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                throw new Error(
+                    result.error ||
+                    result.message ||
+                    "Request failed."
+                );
+            }
+
+            return result;
+        }
+
+
+        // Normalize common speech transcription formats
+
+        function normalizeText(text) {
+
+            return text
+                .replace(/[’‘]/g, "'")
+                .replace(/\bim\b/gi, "I'm")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+
+        // Extract flat number from a sentence
+
+        function extractFlat(text) {
+
+            const match = text.match(
+                /\b(?:flat|apartment|room)(?:\s+(?:number|no\.?))?\s*[:#-]?\s*([a-z]?\s*\d+[a-z]?)\b/i
+            );
+
+            if (!match) {
+
+                return null;
+            }
+
+            return {
+
+                number: match[1]
+                    .replace(/\s/g, "")
+                    .toUpperCase(),
+
+                original: match[0]
+            };
+        }
+
+
+        // Extract tenant name, flat and complaint
+
+        function extractDetails(text) {
+
+            let remaining = normalizeText(text);
+
+            tenantName = "";
+            flatNumber = "";
+            complaintText = "";
+
+
+            // Extract tenant name
+
+            const nameMatch = remaining.match(
+                /\b(?:i'm|i am|my name is|this is)\s+(.+?)(?=\s+(?:from|in|living in|flat|apartment|room)\b|[.,;!?]|$)/i
+            );
+
+            if (nameMatch) {
+
+                tenantName = nameMatch[1].trim();
+
+                tenantName = tenantName
+                    .split(/\s+/)
+                    .map(function(word) {
+
+                        return word.charAt(0).toUpperCase() +
+                            word.slice(1);
+
+                    })
+                    .join(" ");
+
+                remaining = remaining.replace(
+                    nameMatch[0], ""
+                );
+            }
+
+
+            // Extract flat number
+
+            const flat = extractFlat(remaining);
+
+            if (flat) {
+
+                flatNumber = flat.number;
+
+                remaining = remaining.replace(
+                    flat.original, ""
+                );
+            }
+
+
+            // Remove introductory connecting words
+
+            remaining = remaining.replace(
+                /^(?:\s|[.,;:!?]|\bfrom\b|\bin\b|\bliving\b|\bthe\b)+/gi,
+                ""
+            );
+
+
+            // Remove unnecessary reporting phrases
+
+            remaining = remaining.replace(
+                /^(?:i want to report|i would like to report|i have a complaint|i have a problem|please report)\s*/i,
+                ""
+            );
+
+            remaining = remaining.replace(
+                /^[\s.,;:!?]+/,
+                ""
+            );
+
+
+            // Remaining sentence contains the actual problem
+
+            complaintText = remaining.trim();
+        }
+
+
+        // Check whether all required information was detected
+
+        async function checkDetails() {
+
+            const missing = [];
+
+            if (!tenantName) {
+
+                missing.push("name");
+            }
+
+            if (!flatNumber) {
+
+                missing.push("flat number");
+            }
+
+            if (!complaintText || complaintText.length < 4) {
+
+                missing.push("maintenance problem");
+            }
+
+
+            // Request the complete sentence again if necessary
+
+            if (missing.length > 0) {
+
+                stage = "idle";
+
+                document.getElementById(
+                    "previewSection"
+                ).hidden = true;
+
+                respond(
+
+                    "I couldn't detect your " +
+                    missing.join(" and ") +
+                    ". Please repeat your complete complaint. " +
+                    "For example, I'm Priya from flat 101. " +
+                    "My kitchen tap is leaking.",
+
+                    true
+                );
+
+                return;
+            }
+
+
+            // All details are available
+
+            await previewComplaints();
+        }
+
+
+        // Create complaint display cards
+
+        function createComplaintCard(complaint) {
+
+            const card = document.createElement("div");
+
+            card.className = "complaint-card";
+
+
+            const title = document.createElement("strong");
+
+            title.textContent = complaint.description;
+
+            card.appendChild(title);
+
+
+            const details = document.createElement("p");
+
+            details.textContent =
+                complaint.category +
+                " | " +
+                complaint.priority +
+                " priority";
+
+            card.appendChild(details);
+
+
+            // Highlight urgent complaints
+
+            if (complaint.priority === "Urgent") {
+
+                card.classList.add("urgent-complaint");
+            }
+
+
+            // Display complaint ID if saved
+
+            if (complaint.id) {
+
+                const id = document.createElement("p");
+
+                id.textContent =
+                    "Complaint ID: " + complaint.id;
+
+                card.appendChild(id);
+            }
+
+
+            // Display repair status
+
+            if (complaint.status) {
+
+                const status = document.createElement("p");
+
+                status.className = "complaint-status";
+
+                status.textContent =
+                    "Status: " + complaint.status;
+
+                card.appendChild(status);
+            }
+
+
+            // Display scheduled repair date
+
+            if (complaint.scheduled_date) {
+
+                const date = document.createElement("p");
+
+                date.textContent =
+                    "Repair date: " +
+                    complaint.scheduled_date;
+
+                card.appendChild(date);
+            }
+
+            return card;
+        }
+
+
+        // Preview detected complaints
+
+        async function previewComplaints() {
+
+            const result = await api(
+
+                "/api/parse",
+
+                "POST",
+
+                {
+                    text: complaintText
+                }
+            );
+
+            savedComplaints = result.complaints;
+
+
+            if (savedComplaints.length === 0) {
+
+                stage = "idle";
+
+                respond(
+                    "No maintenance problem was detected. " +
+                    "Please repeat your complete complaint.",
+                    true
+                );
+
+                return;
+            }
+
+
+            // Display extracted tenant details
+
+            document.getElementById(
+                "previewName"
+            ).textContent = tenantName;
+
+            document.getElementById(
+                "previewFlat"
+            ).textContent = flatNumber;
+
+
+            const list = document.getElementById("previewList");
+
+            list.replaceChildren();
+
+
+            // Display every detected complaint
+
+            savedComplaints.forEach(function(complaint) {
+
+                list.appendChild(
+                    createComplaintCard(complaint)
+                );
+            });
+
+
+            document.getElementById(
+                "previewSection"
+            ).hidden = false;
+
+
+            document.getElementById(
+                "historySection"
+            ).hidden = true;
+
+
+            // Wait for confirmation
+
+            stage = "confirm";
+
+
+            const count = savedComplaints.length;
+
+            let message =
+
+                "I detected " + count +
+
+                (count === 1
+                    ? " complaint"
+                    : " complaints") +
+
+                " for " + tenantName +
+
+                " from flat " + flatNumber + ". ";
+
+
+            // Read detected maintenance issues
+
+            savedComplaints.forEach(function(complaint) {
+
+                message += complaint.description + ". ";
+            });
+
+
+            // Warn about urgent issues
+
+            if (savedComplaints.some(
+                complaint => complaint.priority === "Urgent"
+            )) {
+
+                message +=
+
+                    "An issue may be urgent. " +
+                    "Contact building management immediately. " +
+                    "For emergencies, contact emergency services. ";
+            }
+
+
+            message +=
+                "Say confirm to submit or cancel to discard.";
+
+
+            respond(message, true);
+        }
+
+
+        // Submit confirmed complaints to the database
+
+        async function submitComplaints() {
+
+            if (stage !== "confirm") {
+
+                respond("There is no complaint to confirm.");
+
+                return;
+            }
+
+
+            const result = await api(
+
+                "/api/complaints",
+
+                "POST",
+
+                {
+                    tenant: tenantName,
+                    flat: flatNumber,
+                    text: complaintText
+                }
+            );
+
+
+            const submittedFlat = flatNumber;
+
+
+            document.getElementById(
+                "previewSection"
+            ).hidden = true;
+
+
+            // Clear submitted draft
+
+            complaintText = "";
+
+            savedComplaints = [];
+
+            stage = "idle";
+
+
+            const count = result.count;
+
+            respond(
+
+                count +
+
+                (count === 1
+                    ? " complaint submitted"
+                    : " complaints submitted") +
+
+                " successfully. " +
+
+                "Your landlord can now view " +
+
+                (count === 1 ? "it." : "them.")
+            );
+
+
+            // Display saved complaint history
+
+            try {
+
+                await loadHistory(submittedFlat, false);
+
+            } catch (error) {
+
+                console.error(
+                    "Complaint saved, but history could not load.",
+                    error
+                );
+            }
+        }
+
+
+        // Cancel an unsubmitted complaint
+
+        function cancelComplaint() {
+
+            tenantName = "";
+
+            flatNumber = "";
+
+            complaintText = "";
+
+            savedComplaints = [];
+
+            stage = "idle";
+
+
+            document.getElementById(
+                "previewSection"
+            ).hidden = true;
+
+
+            respond(
+                "Complaint cancelled. Nothing was submitted."
+            );
+        }
+
+
+        // Load complaint history for a flat
+
+        async function loadHistory(
+            flat,
+            speakResult = true,
+            search = ""
+        ) {
+
+            const complaints = await api(
+
+                "/api/complaints?flat=" +
+
+                encodeURIComponent(flat)
+            );
+
+
+            let results = complaints;
+
+
+            // Filter by maintenance issue if specified
+
+            if (search) {
+
+                results = complaints.filter(function(complaint) {
+
+                    return complaint.description
+                        .toLowerCase()
+                        .includes(search.toLowerCase());
+                });
+            }
+
+
+            const list = document.getElementById("historyList");
+
+            list.replaceChildren();
+
+
+            document.getElementById(
+                "historySection"
+            ).hidden = false;
+
+
+            document.getElementById(
+                "historyTitle"
+            ).textContent = "Complaints for flat " + flat;
+
+
+            // No matching complaints
+
+            if (results.length === 0) {
+
+                list.textContent =
+                    "No matching complaints found.";
+
+                if (speakResult) {
+
+                    respond(
+                        "No matching complaints were found " +
+                        "for flat " + flat + "."
+                    );
+                }
+
+                return;
+            }
+
+
+            // Display matching complaints
+
+            results.forEach(function(complaint) {
+
+                list.appendChild(
+                    createComplaintCard(complaint)
+                );
+            });
+
+
+            // Read complaint status
+
+            if (speakResult) {
+
+                let message =
+
+                    "I found " + results.length +
+
+                    (results.length === 1
+                        ? " complaint"
+                        : " complaints") +
+
+                    " for flat " + flat + ". ";
+
+
+                results.slice(0, 5).forEach(function(complaint) {
+
+                    message +=
+
+                        complaint.description +
+
+                        ". Current status: " +
+
+                        complaint.status + ". ";
+
+
+                    if (complaint.scheduled_date &&
+                        complaint.status === "Scheduled") {
+
+                        message +=
+
+                            "Repair scheduled for " +
+
+                            complaint.scheduled_date + ". ";
+                    }
+                });
+
+
+                if (results.length > 5) {
+
+                    message +=
+
+                        "The remaining complaints are displayed on screen.";
+                }
+
+
+                respond(message);
+            }
+        }
+
+
+        // Process tenant voice commands
+
+        async function handleCommand(text) {
+
+            text = normalizeText(text);
+
+            if (!text || busy) {
+
+                return;
+            }
+
+            busy = true;
+
+
+            document.getElementById(
+                "transcript"
+            ).textContent = "You: " + text;
+
+
+            const lower = text.toLowerCase();
+
+            const confirmation = /^(?:confirm|yes|submit|go ahead|okay|ok|yes please)[.!?,\s]*$/i;
+
+            const cancellation = /^(?:cancel|no|discard|start over|don't submit|do not submit)[.!?,\s]*$/i;
+
+
+            try {
+
+
+                // Cancel an existing draft
+
+                if (cancellation.test(lower)) {
+
+                    if (stage === "confirm") {
+
+                        cancelComplaint();
+
+                    } else {
+
+                        respond(
+                            "There is no pending complaint to cancel."
+                        );
+                    }
+
+                    return;
+                }
+
+
+                // Confirm a detected complaint
+
+                if (confirmation.test(lower) ||
+                    /^(?:yes[,\s]+)?confirm\b/i.test(lower) ||
+                    /^yes[,\s]+submit\b/i.test(lower)) {
+
+                    if (stage === "confirm") {
+
+                        await submitComplaints();
+
+                    } else {
+
+                        respond(
+                            "There is no complaint waiting for confirmation. " +
+                            "Please report your maintenance issue first."
+                        );
+                    }
+
+                    return;
+                }
+
+
+                // Prevent accidental replacement of a pending draft
+
+                if (stage === "confirm") {
+
+                    respond(
+
+                        "Your complaints are ready. " +
+                        "Please say confirm or cancel.",
+
+                        true
+                    );
+
+                    return;
+                }
+
+
+                // Track previously submitted complaints
+
+                if (/\b(track|status|history|progress)\b/.test(lower) ||
+                    /\bmy complaints\b/.test(lower)) {
+
+                    const flat = extractFlat(text);
+
+                    if (flat) {
+
+                        flatNumber = flat.number;
+                    }
+
+
+                    if (!flatNumber) {
+
+                        respond(
+
+                            "Please include your flat number. " +
+                            "For example, track complaints for flat 101.",
+
+                            true
+                        );
+
+                        return;
+                    }
+
+
+                    // Extract a specific maintenance issue
+
+                    const issue = text.match(
+                        /status of (?:my |the )?(.+?)(?:\s+repair)?(?:\s+(?:for|in|from)\s+flat\s+[a-z]?\d+[a-z]?)?[?.!]*$/i
+                    );
+
+                    const search = issue
+                        ? issue[1].trim()
+                        : "";
+
+
+                    await loadHistory(
+                        flatNumber,
+                        true,
+                        search
+                    );
+
+                    return;
+                }
+
+
+                // Detect a new complaint from one complete sentence
+
+                extractDetails(text);
+
+                await checkDetails();
+
+
+            } catch (error) {
+
+                respond(
+                    "Something went wrong. " +
+                    error.message
+                );
+
+            } finally {
+
+                busy = false;
+            }
+        }
+
+
+        // Initialize the voice interface
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            function() {
+
+                document.getElementById(
+                    "commandInput"
+                ).value = "";
+
+
+                if (typeof createVoiceAssistant === "function") {
+
+                    window.fixVoice = createVoiceAssistant({
+
+                        buttonId: "micButton",
+
+                        statusId: "voiceStatus",
+
+                        onCommand: handleCommand
+
+                    });
+
+                } else {
+
+                    document.getElementById(
+                        "voiceStatus"
+                    ).textContent =
+
+                        "Voice module unavailable. Use text input.";
+                }
+
+
+                // Text fallback
+
+                document.getElementById(
+                    "commandForm"
+                ).addEventListener(
+                    "submit",
+                    function(event) {
+
+                        event.preventDefault();
+
+                        const input =
+                            document.getElementById("commandInput");
+
+                        const text = input.value;
+
+                        input.value = "";
+
+                        handleCommand(text);
+                    }
+                );
+
+
+                // Manual confirmation fallback
+
+                document.getElementById(
+                    "confirmButton"
+                ).addEventListener(
+                    "click",
+                    function() {
+
+                        handleCommand("confirm");
+                    }
+                );
+
+
+                // Manual cancellation fallback
+
+                document.getElementById(
+                    "cancelButton"
+                ).addEventListener(
+                    "click",
+                    function() {
+
+                        handleCommand("cancel");
+                    }
+                );
+
+            }
+        );
+
+    </script>
+
+</body>
+
+</html>

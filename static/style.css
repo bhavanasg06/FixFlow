@@ -1,0 +1,633 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f7f8f8;
+    color: #222;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.navbar {
+    background: white;
+    border-bottom: 1px solid #ddd;
+    padding: 18px 6%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.brand {
+    color: #17675d;
+    font-size: 24px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+nav {
+    display: flex;
+    gap: 25px;
+}
+
+nav a {
+    color: #444;
+    text-decoration: none;
+    font-size: 15px;
+}
+
+nav a:hover,
+nav a.active {
+    color: #17675d;
+}
+
+nav a.active {
+    font-weight: bold;
+}
+
+.home-container {
+    width: 90%;
+    max-width: 900px;
+    margin: 60px auto;
+    flex: 1;
+}
+
+.intro {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.intro h1 {
+    font-size: 32px;
+    margin-bottom: 15px;
+}
+
+.intro p {
+    max-width: 600px;
+    margin: auto;
+    color: #555;
+    line-height: 1.7;
+}
+
+.portal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.portal-card {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 25px;
+}
+
+.portal-card h2 {
+    margin-top: 0;
+    font-size: 21px;
+}
+
+.portal-card p {
+    color: #555;
+    line-height: 1.7;
+    min-height: 80px;
+}
+
+.button {
+    display: inline-block;
+    background: #17675d;
+    color: white;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.button:hover {
+    background: #11534b;
+}
+
+.how-it-works {
+    margin-top: 40px;
+}
+
+.how-it-works h2 {
+    font-size: 21px;
+}
+
+.how-it-works ol {
+    padding-left: 22px;
+    color: #555;
+    line-height: 2;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    font-size: 13px;
+    color: #777;
+    border-top: 1px solid #ddd;
+    background: white;
+}
+
+@media (max-width: 600px) {
+
+    .portal-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .navbar {
+        padding: 16px;
+    }
+
+    nav {
+        gap: 12px;
+    }
+
+    .intro h1 {
+        font-size: 26px;
+    }
+
+    .home-container {
+        margin: 35px auto;
+    }
+}
+
+/* Tenant and landlord pages */
+
+.page-container {
+    width: 90%;
+    max-width: 850px;
+    margin: 35px auto;
+    flex: 1;
+}
+
+.page-container h1 {
+    font-size: 28px;
+    margin-bottom: 10px;
+}
+
+.description {
+    color: #666;
+    line-height: 1.6;
+}
+
+.voice-section {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 30px 20px;
+    text-align: center;
+    margin-top: 25px;
+}
+
+.mic-button {
+    width: 76px;
+    height: 76px;
+    border: none;
+    border-radius: 50%;
+    background: #17675d;
+    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.mic-button:hover {
+    background: #11534b;
+}
+
+.mic-button.listening {
+    background: #b91c1c;
+}
+
+.mic-button:disabled {
+    background: #999;
+    cursor: not-allowed;
+}
+
+.voice-status {
+    font-size: 14px;
+    color: #666;
+    margin-top: 14px;
+}
+
+.assistant-message {
+    font-size: 17px;
+    line-height: 1.6;
+    max-width: 600px;
+    margin: 20px auto;
+}
+
+.transcript {
+    color: #444;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.transcript:not(:empty) {
+    background: #f5f5f5;
+    padding: 14px;
+    border-radius: 4px;
+    text-align: left;
+    margin-top: 15px;
+}
+
+.text-fallback {
+    margin-top: 20px;
+    font-size: 13px;
+    color: #666;
+}
+
+.text-fallback summary {
+    cursor: pointer;
+}
+
+textarea {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 15px 0;
+    font: inherit;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    resize: vertical;
+}
+
+.example-section {
+    margin: 25px 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #555;
+}
+
+.example-section h3 {
+    color: #222;
+    font-size: 16px;
+}
+
+.example-section p {
+    margin: 8px 0;
+}
+
+.result-section {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 22px;
+    margin-top: 25px;
+}
+
+.result-section h2 {
+    font-size: 20px;
+    margin-top: 0;
+}
+
+.tenant-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 25px;
+    font-size: 14px;
+}
+
+.complaint-card {
+    padding: 15px 0;
+    border-bottom: 1px solid #ddd;
+}
+
+.complaint-card:last-child {
+    border-bottom: none;
+}
+
+.complaint-card p {
+    font-size: 14px;
+    color: #555;
+    margin: 8px 0 0;
+}
+
+.complaint-card.urgent-complaint {
+    border-left: 3px solid #b91c1c;
+    padding-left: 12px;
+}
+
+.complaint-status {
+    font-weight: bold;
+    color: #17675d !important;
+}
+
+.button-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.secondary-button {
+    padding: 11px 20px;
+    background: white;
+    color: #444;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.secondary-button:hover {
+    background: #eee;
+}
+
+.safety-note {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #777;
+    margin-top: 30px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Landlord portal */
+
+.landlord-container {
+    max-width: 1100px;
+}
+
+.command-help {
+    margin: 20px 0;
+    font-size: 14px;
+    color: #555;
+    line-height: 1.5;
+}
+
+.command-help summary {
+    cursor: pointer;
+}
+
+.command-help p {
+    margin: 8px 0;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin: 25px 0;
+}
+
+.stat {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 18px;
+}
+
+.stat span {
+    display: block;
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 12px;
+}
+
+.stat strong {
+    font-size: 26px;
+}
+
+.urgent-text {
+    color: #b91c1c;
+    font-weight: bold;
+}
+
+.resolved-text {
+    color: #17675d;
+    font-weight: bold;
+}
+
+.batch-card {
+    border-top: 1px solid #ddd;
+    padding: 18px 0;
+}
+
+.batch-card h3 {
+    font-size: 17px;
+    margin: 0 0 12px;
+}
+
+.batch-card p {
+    font-size: 14px;
+    color: #555;
+    line-height: 1.5;
+}
+
+.batch-card ul {
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.cost-details {
+    background: #f7f8f8;
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 4px;
+}
+
+.cost-details p {
+    margin: 5px 0;
+}
+
+#savingsSummary {
+    color: #17675d;
+    font-weight: bold;
+    font-size: 15px;
+}
+
+.small-note {
+    font-size: 12px !important;
+    color: #777 !important;
+    line-height: 1.6;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.section-heading h2 {
+    margin: 0;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+}
+
+th {
+    background: #f3f4f4;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+th,
+td {
+    padding: 12px 10px;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+td {
+    line-height: 1.5;
+}
+
+#confirmation {
+    border-top: 1px solid #ddd;
+    margin-top: 20px;
+    padding-top: 15px;
+}
+
+.center-buttons {
+    justify-content: center;
+}
+
+@media (max-width: 800px) {
+
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .stat {
+        padding: 15px;
+    }
+
+    .result-section {
+        padding: 15px;
+    }
+}
+
+
+/* Simple Wispr Flow interface */
+
+.voice-section {
+    padding: 30px 24px;
+    text-align: center;
+    border-radius: 8px;
+}
+
+.voice-heading {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 15px 0 8px;
+    color: #222;
+}
+
+.mic-button {
+    width: 80px;
+    height: 80px;
+    background: #17675d;
+}
+
+.voice-status {
+    font-size: 13px;
+    color: #777;
+    margin: 8px 0 20px;
+}
+
+.assistant-message {
+    font-size: 18px;
+    line-height: 1.6;
+    max-width: 650px;
+    margin: 22px auto;
+}
+
+.transcript:not(:empty) {
+    background: #f3f5f4;
+    border-left: 3px solid #17675d;
+    border-radius: 4px;
+    padding: 14px 18px;
+    text-align: left;
+    margin: 20px auto;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.text-fallback {
+    margin: 20px auto 0;
+    max-width: 650px;
+}
+
+.text-fallback textarea {
+    min-height: 55px;
+    font-size: 14px;
+    background: #fafbfb;
+    border: 1px solid #d8dddd;
+    border-radius: 5px;
+}
+
+.text-fallback textarea:focus {
+    outline: 1px solid #17675d;
+    border-color: #17675d;
+}
+
+.text-fallback form {
+    margin-top: 10px;
+}
+
+.text-fallback .button {
+    padding: 10px 22px;
+    font-size: 14px;
+}
+
+.simple-voice-options {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+    color: #aaa;
+}
+
+.simple-voice-options button {
+    background: transparent;
+    border: none;
+    color: #666;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.simple-voice-options button:hover {
+    color: #17675d;
+    text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+
+    .voice-section {
+        padding: 24px 15px;
+    }
+
+    .assistant-message {
+        font-size: 16px;
+    }
+
+    .simple-voice-options {
+        gap: 8px;
+    }
+}

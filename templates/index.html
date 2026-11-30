@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>FixFlow - Property Maintenance</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <a href="/" class="brand">FixFlow</a>
+
+        <nav>
+            <a href="/" class="active">Home</a>
+            <a href="/tenant">Tenant</a>
+            <a href="/landlord">Landlord</a>
+        </nav>
+    </header>
+
+    <main class="home-container">
+
+        <section class="intro">
+
+            <h1>Property maintenance, made simple.</h1>
+
+            <p>
+                Report maintenance problems, manage repairs
+                and reduce unnecessary repair visits using
+                your voice.
+            </p>
+
+        </section>
+
+        <section class="portal-grid">
+
+            <div class="portal-card">
+
+                <h2>Tenant</h2>
+
+                <p>
+                    Speak about your maintenance problems
+                    and track their repair status without
+                    repeatedly calling your landlord.
+                </p>
+
+                <a href="/tenant" class="button">
+                    Tenant portal
+                </a>
+
+            </div>
+
+            <div class="portal-card">
+
+                <h2>Landlord</h2>
+
+                <p>
+                    Manage complaints, group similar repairs
+                    and schedule maintenance using simple
+                    voice commands.
+                </p>
+
+                <a href="/landlord" class="button">
+                    Landlord portal
+                </a>
+
+            </div>
+
+        </section>
+
+        <section class="how-it-works">
+
+            <h2>How it works</h2>
+
+            <ol>
+                <li>Tenants report maintenance issues by speaking.</li>
+
+                <li>FixFlow categorizes and prioritizes complaints.</li>
+
+                <li>Landlords group similar repairs and schedule visits.</li>
+
+                <li>Tenants track the progress using voice commands.</li>
+            </ol>
+
+        </section>
+
+    </main>
+
+    <footer>
+        FixFlow | Built for Bharat
+    </footer>
+
+</body>
+</html>

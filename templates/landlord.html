@@ -1,0 +1,1106 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Landlord - FixFlow</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <a href="/" class="brand">FixFlow</a>
+
+        <nav>
+            <a href="/">Home</a>
+            <a href="/tenant">Tenant</a>
+            <a href="/landlord" class="active">Landlord</a>
+        </nav>
+    </header>
+
+    <main class="page-container landlord-container">
+
+        <h1>Landlord portal</h1>
+
+        <p class="description">
+            Manage maintenance complaints using your voice.
+        </p>
+
+        <section class="voice-section">
+
+            <button id="micButton" class="mic-button"
+                    aria-label="Start speaking">
+
+                <svg width="32" height="32" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round">
+
+                    <rect x="9" y="2" width="6" height="13" rx="3"/>
+                    <path d="M5 10v2a7 7 0 0 0 14 0v-2"/>
+                    <path d="M12 19v3"/>
+                    <path d="M8 22h8"/>
+
+                </svg>
+
+            </button>
+
+            <p id="voiceStatus" class="voice-status">
+                Click the microphone to speak
+            </p>
+
+            <p id="assistantMessage" class="assistant-message"
+               aria-live="polite">
+                What would you like to do today?
+            </p>
+
+            <div id="transcript" class="transcript"
+                 aria-live="polite"></div>
+
+            <details class="text-fallback">
+
+                <summary>Use text instead</summary>
+
+                <form id="commandForm">
+
+                    <textarea id="commandInput" rows="2"
+                        placeholder="Enter a command"></textarea>
+
+                    <button type="submit" class="button">
+                        Send
+                    </button>
+
+                </form>
+
+            </details>
+
+            <div id="confirmation" hidden>
+
+                <p id="confirmationText"></p>
+
+                <div class="button-row center-buttons">
+
+                    <button id="confirmButton" class="button">
+                        Confirm
+                    </button>
+
+                    <button id="cancelButton"
+                            class="secondary-button">
+                        Cancel
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <details class="command-help">
+
+            <summary>Available voice commands</summary>
+
+            <p>Show all complaints.</p>
+            <p>Show pending complaints.</p>
+            <p>Show urgent complaints.</p>
+            <p>Show plumbing complaints.</p>
+            <p>Show complaints for flat 101.</p>
+            <p>Group similar repairs.</p>
+            <p>How much can I save?</p>
+            <p>Schedule plumbing repairs tomorrow.</p>
+            <p>Schedule complaint 1 today.</p>
+            <p>Mark complaint 1 as resolved.</p>
+
+        </details>
+
+        <section class="stats-grid">
+
+            <div class="stat">
+                <span>Total complaints</span>
+                <strong id="totalCount">0</strong>
+            </div>
+
+            <div class="stat">
+                <span>Pending</span>
+                <strong id="pendingCount">0</strong>
+            </div>
+
+            <div class="stat">
+                <span>Scheduled</span>
+                <strong id="scheduledCount">0</strong>
+            </div>
+
+            <div class="stat">
+                <span>Resolved</span>
+                <strong id="resolvedCount">0</strong>
+            </div>
+
+            <div class="stat">
+                <span>Urgent</span>
+                <strong id="urgentCount" class="urgent-text">0</strong>
+            </div>
+
+        </section>
+
+        <section id="urgentSection" class="result-section" hidden>
+
+            <h2 class="urgent-text">Urgent complaints</h2>
+
+            <p class="description">
+                These complaints require immediate attention.
+            </p>
+
+            <div id="urgentList"></div>
+
+        </section>
+
+        <section id="batchSection" class="result-section">
+
+            <h2>Suggested repair groups</h2>
+
+            <p class="description">
+                Combine similar pending repairs into a single
+                contractor visit where possible.
+            </p>
+
+            <p id="savingsSummary"></p>
+
+            <div id="batchList"></div>
+
+            <p class="small-note">
+                Savings are estimates based on sample contractor
+                visit charges. Labour and material costs are excluded.
+            </p>
+
+        </section>
+
+        <section class="result-section">
+
+            <div class="section-heading">
+
+                <h2 id="tableTitle">All complaints</h2>
+
+                <button id="refreshButton"
+                        class="secondary-button">
+                    Refresh
+                </button>
+
+            </div>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Tenant</th>
+                            <th>Flat</th>
+                            <th>Complaint</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Repair date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="complaintTable"></tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        FixFlow | Built for Bharat
+    </footer>
+
+    <script src="{{ url_for('static', filename='voice.js') }}"></script>
+
+    <script>
+
+        let complaints = [];
+        let batches = [];
+        let pendingAction = null;
+        let busy = false;
+
+        const categories = [
+            "Plumbing",
+            "Electrical",
+            "Carpentry",
+            "Cleaning",
+            "Structural",
+            "General"
+        ];
+
+
+        // Send requests to the backend
+
+        async function api(url, method = "GET", data = null) {
+
+            const options = {
+                method: method,
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            };
+
+            if (data !== null) {
+                options.body = JSON.stringify(data);
+            }
+
+            const response = await fetch(url, options);
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Request failed");
+            }
+
+            return result;
+        }
+
+
+        // Display and speak responses
+
+        function respond(message, listenAgain = false) {
+
+            document.getElementById("assistantMessage")
+                .textContent = message;
+
+            if (window.fixVoice) {
+                window.fixVoice.speak(message, listenAgain);
+            }
+        }
+
+
+        // Format estimated costs
+
+        function money(amount) {
+
+            return new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
+
+
+        // Create elements safely
+
+        function element(tag, text, className = "") {
+
+            const item = document.createElement(tag);
+
+            item.textContent = text;
+
+            if (className) {
+                item.className = className;
+            }
+
+            return item;
+        }
+
+
+        // Load the dashboard
+
+        async function refreshDashboard() {
+
+            const results = await Promise.all([
+                api("/api/dashboard"),
+                api("/api/complaints"),
+                api("/api/batches")
+            ]);
+
+            const stats = results[0];
+
+            complaints = results[1];
+            batches = results[2];
+
+            document.getElementById("totalCount").textContent =
+                stats.total;
+
+            document.getElementById("pendingCount").textContent =
+                stats.pending;
+
+            document.getElementById("scheduledCount").textContent =
+                stats.scheduled;
+
+            document.getElementById("resolvedCount").textContent =
+                stats.resolved;
+
+            document.getElementById("urgentCount").textContent =
+                stats.urgent;
+
+            renderComplaints(complaints, "All complaints");
+
+            renderUrgent();
+
+            renderBatches(batches);
+        }
+
+
+        // Display complaints in a table
+
+        function renderComplaints(items, title) {
+
+            document.getElementById("tableTitle").textContent = title;
+
+            const table = document.getElementById("complaintTable");
+
+            table.replaceChildren();
+
+            if (items.length === 0) {
+
+                const row = document.createElement("tr");
+                const cell = element("td", "No complaints found.");
+
+                cell.colSpan = 8;
+
+                row.appendChild(cell);
+                table.appendChild(row);
+
+                return;
+            }
+
+            items.forEach(function(complaint) {
+
+                const row = document.createElement("tr");
+
+                const values = [
+                    complaint.id,
+                    complaint.tenant,
+                    complaint.flat,
+                    complaint.description,
+                    complaint.category,
+                    complaint.priority,
+                    complaint.status,
+                    complaint.scheduled_date || "-"
+                ];
+
+                values.forEach(function(value, index) {
+
+                    const cell = element("td", value);
+
+                    if (index === 5 && value === "Urgent") {
+                        cell.className = "urgent-text";
+                    }
+
+                    if (index === 6 && value === "Resolved") {
+                        cell.className = "resolved-text";
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                table.appendChild(row);
+            });
+        }
+
+
+        // Display urgent complaints separately
+
+        function renderUrgent() {
+
+            const urgent = complaints.filter(function(complaint) {
+
+                return complaint.priority === "Urgent" &&
+                    complaint.status !== "Resolved";
+            });
+
+            const section = document.getElementById("urgentSection");
+            const list = document.getElementById("urgentList");
+
+            section.hidden = urgent.length === 0;
+
+            list.replaceChildren();
+
+            urgent.forEach(function(complaint) {
+
+                const card = document.createElement("div");
+
+                card.className = "complaint-card urgent-complaint";
+
+                card.appendChild(
+                    element("strong", complaint.description)
+                );
+
+                card.appendChild(
+                    element("p",
+                        "Complaint " + complaint.id +
+                        " | Flat " + complaint.flat +
+                        " | " + complaint.status
+                    )
+                );
+
+                list.appendChild(card);
+            });
+        }
+
+
+        // Display repair groups and estimated savings
+
+        function renderBatches(items) {
+
+            const list = document.getElementById("batchList");
+
+            list.replaceChildren();
+
+            const totalSavings = items.reduce(function(total, batch) {
+
+                return total + batch.savings;
+
+            }, 0);
+
+            document.getElementById("savingsSummary").textContent =
+                "Estimated visit-charge savings: " + money(totalSavings);
+
+            if (items.length === 0) {
+
+                list.appendChild(
+                    element("p", "No suitable repair groups yet.")
+                );
+
+                return;
+            }
+
+            items.forEach(function(batch) {
+
+                const card = document.createElement("div");
+
+                card.className = "batch-card";
+
+                card.appendChild(
+                    element("h3",
+                        batch.category + " - " +
+                        batch.count + " complaints"
+                    )
+                );
+
+                card.appendChild(
+                    element("p", "Flats: " + batch.flats.join(", "))
+                );
+
+                const issues = document.createElement("ul");
+
+                batch.complaints.forEach(function(complaint) {
+
+                    issues.appendChild(
+                        element("li",
+                            "#" + complaint.id +
+                            " | Flat " + complaint.flat +
+                            " - " + complaint.description
+                        )
+                    );
+                });
+
+                card.appendChild(issues);
+
+                const cost = document.createElement("div");
+
+                cost.className = "cost-details";
+
+                cost.appendChild(
+                    element("p",
+                        "Separate visits: " +
+                        money(batch.individual_cost)
+                    )
+                );
+
+                cost.appendChild(
+                    element("p",
+                        "Combined visit: " +
+                        money(batch.combined_cost)
+                    )
+                );
+
+                cost.appendChild(
+                    element("strong",
+                        "Estimated savings: " + money(batch.savings),
+                        "resolved-text"
+                    )
+                );
+
+                card.appendChild(cost);
+
+                card.appendChild(
+                    element("p",
+                        'Say "Schedule ' +
+                        batch.category.toLowerCase() +
+                        ' repairs tomorrow" to schedule this group.',
+                        "small-note"
+                    )
+                );
+
+                list.appendChild(card);
+            });
+        }
+
+
+        // Find a category in a voice command
+
+        function findCategory(text) {
+
+            return categories.find(function(category) {
+
+                return text.includes(category.toLowerCase());
+
+            }) || "";
+        }
+
+
+        // Convert today or tomorrow into a date
+
+        function extractDate(text) {
+
+            const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/);
+
+            if (explicit) {
+                return explicit[0];
+            }
+
+            const date = new Date();
+
+            if (/\btomorrow\b/.test(text)) {
+
+                date.setDate(date.getDate() + 1);
+
+            } else if (!/\btoday\b/.test(text)) {
+
+                return "";
+            }
+
+            const year = date.getFullYear();
+
+            const month = String(date.getMonth() + 1)
+                .padStart(2, "0");
+
+            const day = String(date.getDate())
+                .padStart(2, "0");
+
+            return year + "-" + month + "-" + day;
+        }
+
+
+        // Ask for confirmation before making changes
+
+        function askConfirmation(action, message) {
+
+            pendingAction = action;
+
+            document.getElementById("confirmation").hidden = false;
+
+            document.getElementById("confirmationText")
+                .textContent = message;
+
+            respond(message + " Say confirm or cancel.", true);
+        }
+
+
+        function clearConfirmation() {
+
+            pendingAction = null;
+
+            document.getElementById("confirmation").hidden = true;
+        }
+
+
+        // Execute a confirmed action
+
+        async function executeAction() {
+
+            const action = pendingAction;
+
+            if (!action) {
+
+                respond("There is no action to confirm.");
+
+                return;
+            }
+
+            clearConfirmation();
+
+            let message = "";
+
+            if (action.type === "schedule") {
+
+                const result = await api(
+                    "/api/schedule",
+                    "POST",
+                    {
+                        ids: action.ids,
+                        date: action.date
+                    }
+                );
+
+                message = result.updated +
+                    " complaints scheduled for " +
+                    action.date + ".";
+
+            } else if (action.type === "resolve") {
+
+                await api(
+                    "/api/resolve/" + action.id,
+                    "PATCH"
+                );
+
+                message = "Complaint " +
+                    action.id + " marked as resolved.";
+            }
+
+            await refreshDashboard();
+
+            respond(message);
+        }
+
+
+        // Prepare a repair schedule
+
+        function prepareSchedule(text) {
+
+            const date = extractDate(text);
+
+            if (!date) {
+
+                respond(
+                    "Please include today, tomorrow, or a date. " +
+                    "For example, schedule plumbing repairs tomorrow."
+                );
+
+                return;
+            }
+
+            const category = findCategory(text);
+
+            const idMatch = text.match(
+                /\b(?:complaint|ticket)(?:\s+number)?\s+(\d+)\b/
+            );
+
+            let selected = [];
+
+            if (idMatch) {
+
+                selected = complaints.filter(function(complaint) {
+
+                    return complaint.id === Number(idMatch[1]) &&
+                        complaint.status === "Pending";
+                });
+
+            } else if (category) {
+
+                selected = complaints.filter(function(complaint) {
+
+                    return complaint.category === category &&
+                        complaint.status === "Pending" &&
+                        complaint.priority !== "Urgent";
+                });
+
+            } else {
+
+                respond("Please specify a complaint number or category.");
+
+                return;
+            }
+
+            if (selected.length === 0) {
+
+                respond("No matching pending complaints were found.");
+
+                return;
+            }
+
+            let message = "Schedule " + selected.length +
+                " complaint or complaints for " + date + "?";
+
+            if (selected.some(c => c.priority === "Urgent")) {
+
+                message = "This complaint is urgent. " +
+                    "Arrange immediate attention if needed. " +
+                    message;
+            }
+
+            askConfirmation(
+                {
+                    type: "schedule",
+                    ids: selected.map(c => c.id),
+                    date: date
+                },
+                message
+            );
+        }
+
+
+        // Prepare a complaint resolution
+
+        function prepareResolution(text) {
+
+            const idMatch = text.match(
+                /\b(?:complaint|ticket)(?:\s+number)?\s+(\d+)\b/
+            );
+
+            if (!idMatch) {
+
+                respond(
+                    "Please specify the complaint number. " +
+                    "For example, mark complaint 1 as resolved."
+                );
+
+                return;
+            }
+
+            const id = Number(idMatch[1]);
+
+            const complaint = complaints.find(function(item) {
+
+                return item.id === id &&
+                    item.status !== "Resolved";
+            });
+
+            if (!complaint) {
+
+                respond(
+                    "Complaint not found or it is already resolved."
+                );
+
+                return;
+            }
+
+            askConfirmation(
+                {
+                    type: "resolve",
+                    id: id
+                },
+                "Mark complaint " + id +
+                ", " + complaint.description +
+                ", from flat " + complaint.flat +
+                " as resolved?"
+            );
+        }
+
+
+        // Filter complaints using voice commands
+
+        function filterComplaints(text) {
+
+            let results = complaints.slice();
+
+            const labels = [];
+
+            const category = findCategory(text);
+
+            if (category) {
+
+                results = results.filter(
+                    c => c.category === category
+                );
+
+                labels.push(category);
+            }
+
+            const statuses = ["Pending", "Scheduled", "Resolved"];
+
+            const status = statuses.find(function(item) {
+
+                return text.includes(item.toLowerCase());
+            });
+
+            if (status) {
+
+                results = results.filter(c => c.status === status);
+
+                labels.push(status);
+            }
+
+            if (/\burgent\b/.test(text)) {
+
+                results = results.filter(
+                    c => c.priority === "Urgent" &&
+                        c.status !== "Resolved"
+                );
+
+                labels.push("Urgent");
+            }
+
+            const flatMatch = text.match(
+                /flat(?:\s+number)?\s+([a-z]?\d+[a-z]?)/i
+            );
+
+            if (flatMatch) {
+
+                const flat = flatMatch[1].toUpperCase();
+
+                results = results.filter(c => c.flat === flat);
+
+                labels.push("Flat " + flat);
+            }
+
+            const title = labels.length
+                ? labels.join(" - ") + " complaints"
+                : "All complaints";
+
+            renderComplaints(results, title);
+
+            let message = "I found " + results.length +
+                " matching complaints. ";
+
+            results.slice(0, 3).forEach(function(complaint) {
+
+                message += "Complaint " + complaint.id +
+                    ", flat " + complaint.flat +
+                    ", " + complaint.description +
+                    ", " + complaint.status + ". ";
+            });
+
+            if (results.length > 3) {
+
+                message += "The remaining complaints are on screen.";
+            }
+
+            respond(message);
+        }
+
+
+        // Process landlord voice commands
+
+        async function handleCommand(text) {
+
+            text = text.trim();
+
+            if (!text || busy) {
+                return;
+            }
+
+            busy = true;
+
+            document.getElementById("transcript").textContent =
+                "You: " + text;
+
+            const lower = text.toLowerCase();
+
+            try {
+
+                // Confirm or cancel a pending action
+
+                if (pendingAction) {
+
+                    if (/^(yes|confirm|go ahead|okay|ok)\b/.test(lower)) {
+
+                        await executeAction();
+
+                    } else if (/^(no|cancel|don't|do not)\b/.test(lower)) {
+
+                        clearConfirmation();
+
+                        respond("Action cancelled. No changes were made.");
+
+                    } else {
+
+                        respond("Please say confirm or cancel.", true);
+                    }
+
+                    return;
+                }
+
+
+                // Get the latest complaint information
+
+                await refreshDashboard();
+
+
+                // Resolve a complaint
+
+                if (/\b(resolve|resolved|complete|completed|fixed)\b/
+                    .test(lower) &&
+                    /\b(mark|resolve|complete)\b/.test(lower)) {
+
+                    prepareResolution(lower);
+
+                    return;
+                }
+
+
+                // Schedule a repair
+
+                if (/^(please\s+)?schedule\b/.test(lower)) {
+
+                    prepareSchedule(lower);
+
+                    return;
+                }
+
+
+                // Calculate savings
+
+                if (/\b(save|savings|saving)\b/.test(lower)) {
+
+                    const total = batches.reduce(function(sum, batch) {
+
+                        return sum + batch.savings;
+
+                    }, 0);
+
+                    respond(
+                        "You could save an estimated " +
+                        total + " rupees in contractor visit charges " +
+                        "by grouping compatible repairs."
+                    );
+
+                    return;
+                }
+
+
+                // Display repair groups
+
+                if (/\b(group|groups|batch|batches|combine)\b/
+                    .test(lower)) {
+
+                    const category = findCategory(lower);
+
+                    const selected = category
+                        ? batches.filter(b => b.category === category)
+                        : batches;
+
+                    renderBatches(selected);
+
+                    if (selected.length === 0) {
+
+                        respond("No suitable repair groups were found.");
+
+                        return;
+                    }
+
+                    let message = "I found " + selected.length +
+                        " repair groups. ";
+
+                    selected.forEach(function(batch) {
+
+                        message += batch.count + " " +
+                            batch.category + " complaints, " +
+                            "with estimated savings of " +
+                            batch.savings + " rupees. ";
+                    });
+
+                    respond(message);
+
+                    return;
+                }
+
+
+                // Dashboard summary
+
+                if (/\b(summary|overview|dashboard)\b/.test(lower)) {
+
+                    const stats = await api("/api/dashboard");
+
+                    respond(
+                        "There are " + stats.total +
+                        " total complaints, " +
+                        stats.pending + " pending, " +
+                        stats.scheduled + " scheduled, " +
+                        stats.resolved + " resolved and " +
+                        stats.urgent + " urgent complaints."
+                    );
+
+                    return;
+                }
+
+
+                // Filter or view complaints
+
+                if (/\b(show|view|list|complaints|pending|urgent)\b/
+                    .test(lower)) {
+
+                    filterComplaints(lower);
+
+                    return;
+                }
+
+
+                // Unsupported command
+
+                respond(
+                    "I did not understand that command. " +
+                    "Try saying show pending complaints, " +
+                    "group similar repairs, or schedule plumbing repairs tomorrow."
+                );
+
+            } catch (error) {
+
+                respond("Something went wrong. " + error.message);
+
+            } finally {
+
+                busy = false;
+            }
+        }
+
+
+        // Connect buttons and voice engine
+
+        document.addEventListener("DOMContentLoaded", function() {
+
+            if (typeof createVoiceAssistant === "function") {
+
+                window.fixVoice = createVoiceAssistant({
+                    buttonId: "micButton",
+                    statusId: "voiceStatus",
+                    onCommand: handleCommand
+                });
+
+            } else {
+
+                document.getElementById("voiceStatus").textContent =
+                    "Voice module not connected yet.";
+            }
+
+            document.getElementById("commandForm")
+                .addEventListener("submit", function(event) {
+
+                    event.preventDefault();
+
+                    const input = document.getElementById("commandInput");
+
+                    const text = input.value;
+
+                    input.value = "";
+
+                    handleCommand(text);
+                });
+
+            document.getElementById("confirmButton")
+                .addEventListener("click", function() {
+
+                    handleCommand("confirm");
+                });
+
+            document.getElementById("cancelButton")
+                .addEventListener("click", function() {
+
+                    handleCommand("cancel");
+                });
+
+            document.getElementById("refreshButton")
+                .addEventListener("click", function() {
+
+                    refreshDashboard().catch(function(error) {
+
+                        respond(error.message);
+                    });
+                });
+
+            refreshDashboard().catch(function(error) {
+
+                respond(error.message);
+            });
+
+        });
+
+    </script>
+
+</body>
+</html>
